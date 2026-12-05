@@ -273,7 +273,8 @@
 - [x] Found and fixed: the msix held the previous build's msix (`bin\` packed along); built from a mapping file now.
 - [x] 12 tests (`SetupScriptTests`), files-only and dry runs only, in Windows PowerShell 5.1 and 7: 239 pass.
 - [x] **Matthew's run by hand** (top of this file): all seven steps, 2026-12-06.
-- [ ] Matthew: decide whether the uninstaller should delete what Windows keeps of the removed package. `check.ps1 -Deep`
+- [x] Matthew: decide whether the uninstaller should delete what Windows keeps of the removed package. **Decided
+      (2026-12-06): leave them.** `check.ps1 -Deep`
       after an uninstall (2026-12-06) found, all Windows': the package's PolicyCache, BackgroundAccessApplications and
       HostActivityManager keys (HKCU); its uninstall time (`UserData\UninstallTimes`); Windows Search's
       `UninstalledStoreApps` entry (both registry views); the State Repository's cache (`AppModel\StateRepository\Cache`:

@@ -188,7 +188,9 @@ touches (the dev scripts use it too). They're enough for this laptop; see "A rea
   its folders, settings, running processes and DLL users, Explorer's cache); deletes waiting for a restart; and
   Windows' own records (the taskbar's usage counts, prefetch, the package's bookkeeping if Windows leaves any),
   listed, never touched. `-Deep` also searches the registry with reg.exe. Exit 0 when nothing of CopyMaster's
-  own is left.
+  own is left. After an uninstall Windows does keep some records of the package (its uninstall time, Windows
+  Search's list of uninstalled apps, the State Repository's cache, BAM's last-run time); Matthew decided
+  (2026-12-06) the uninstaller leaves them alone.
 - **Dry runs and tests**: both scripts take `-WhatIf`, and `-FilesOnly -Path <folder>` lays out or removes a
   test install with no registration or package; the tests use only those, in Windows PowerShell 5.1 and 7.
 - **A real installer?** Not for this laptop. It would be worth it if CopyMaster went to other people: the

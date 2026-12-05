@@ -700,8 +700,8 @@ BackgroundAccessApplications and HostActivityManager\CommitHistory keys, `UserDa
 the family), and the taskbar's AppSwitched counts (for the old bin and dev-deploy paths). HKLM: Windows Search's
 `UninstalledStoreApps\<SID>\CopyMaster_gzvqk2jf034f6` (both registry views), the State Repository's cache
 (`AppModel\StateRepository\Cache`: PackageFamily data and index, the ApplicationUser index, an Activation record naming the
-exe), and BAM's last-run time for `\Device\HarddiskVolume3\Program Files\CopyMaster\CopyMaster.exe`. Whether the
-uninstaller should delete those is in TODO for Matthew; my view is to leave them. Then he installed again. The package is
+exe), and BAM's last-run time for `\Device\HarddiskVolume3\Program Files\CopyMaster\CopyMaster.exe`. Matthew
+decided the uninstaller leaves those alone ("Leave them"): they're Windows' records, kept for any removed app. Then he installed again. The package is
 registered with external location `C:\Program Files\CopyMaster`, and the menus point there. His output showed a key and
 then each matching value as separate lines (reg.exe prints the key before the values it found in it). `-Deep` now lists
 such a key by its values alone. My own `-Deep` run with CopyMaster installed showed one more problem: CopyMaster's two
