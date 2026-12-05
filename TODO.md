@@ -12,7 +12,8 @@
       3. `.\setup\check.ps1 -Deep`: should end "Nothing of CopyMaster's is left on this machine" (Windows' own
          records, and deletes waiting for a restart, aside). Its output tells Claude what Windows leaves behind.
       4. `.\setup\install.ps1`: builds Release and installs into `C:\Program Files\CopyMaster`, with the package.
-      5. A right-drag and a right-click Paste, to see it work from there.
+      5. A right-drag and a right-click Paste, to see it work from there. For the Paste: CopyMaster closed first,
+         then leave its window open afterwards and tell Claude (it checks Explorer started it, outside the package).
       6. `.\setup\uninstall.ps1`, then `.\setup\check.ps1 -Deep` again: nothing left.
       7. `.\setup\install.ps1` once more, to keep it installed.
 - [x] **Right-drag on the Desktop once more** (the same-folder fix, deployed 2026-11-26 23:18):
@@ -241,11 +242,11 @@
 - [x] Decide: **start CopyMaster.exe outside the package?** Matthew, 2026-12-05: "yes please". Built: inside a package
       the DLL has Explorer start it (IShellDispatch2::ShellExecute through IShellWindows), else CreateProcess as before;
       2 tests with a windowless probe (Explorer's road: parent explorer.exe, no package; the DLL's own: its host).
-- [ ] **Deploy it** (Matthew's yes needed: Explorer has the DLL loaded, so it restarts). Either `.\dev\reload.ps1` over
-      the dev deploy now, or as part of the installer test above (its `install.ps1` builds and installs the new DLL).
-      The package needs no re-registering (its manifest didn't change).
-- [ ] **Matthew: after that deploy, paste with CopyMaster Paste** (the package's, near the top) with CopyMaster closed,
-      and see its window come to the front. Claude then checks its parent is explorer.exe and it has no package.
+- [ ] **Deploy it with the installer test** (Matthew's choice, 2026-12-06): step 4's `install.ps1` builds and installs
+      the new DLL; no separate `reload.ps1`.
+- [ ] **Matthew: in step 5 of the installer test, paste with CopyMaster Paste** (the package's, near the top) with
+      CopyMaster closed, see its window come to the front, and **leave that window open** and tell Claude: it checks
+      the running CopyMaster.exe's parent is explorer.exe and that it has no package.
 
 ## Phase 5b: installer and uninstaller (built 2026-11-27)
 
