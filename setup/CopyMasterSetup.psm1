@@ -602,6 +602,8 @@ function Get-CopyMasterTrace([string[]]$Folder = @(), [switch]$Deep) {
         $what = if ($entry.Value) { 'Shell Extensions\Approved' } elseif ($entry.Key -like '*\CLSID\*') { 'class' } else { 'menu handler' }
         New-Trace 'CopyMaster' 'Registry' $entry.Path $what
         $shown.Add($entry.Path)
+        # A value (Approved's) also as the registry search writes it: "<key>  [<value>]".
+        if ($entry.Value) { $shown.Add("$($entry.Path.Substring(0, $entry.Path.LastIndexOf('\')))  [$($entry.Value)]") }
     }
     foreach ($name in @(Get-ExplorerCacheValue)) {
         New-Trace 'CopyMaster' 'Registry' "HKCU:\$($script:CachedKey)\$name" 'Explorer''s cache'
@@ -668,9 +670,16 @@ function Search-RegistryTrace([System.Collections.Generic.List[string]]$Shown, [
             }
         }
     }
+    # reg.exe prints a key before the values it found in it: such a key is listed by its values alone, not twice.
+    $valueKeys = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($hit in $hits) {
+        $at = $hit.IndexOf('  [')
+        if ($at -gt 0) { $null = $valueKeys.Add($hit.Substring(0, $at)) }
+    }
     # AppIso: the firewall's block rules for the package's app container (HKLM\SYSTEM, named CopyMaster).
     $bookkeeping = 'AppModel|AppContainer|PackagedCom|StateRepository|\\Appx\\|CapAuthz|AppHost|PushNotifications|BackgroundAccessApplications|HostActivityManager|SecurityManager|\\AppIso\\'
     foreach ($hit in $hits | Sort-Object) {
+        if ($valueKeys.Contains($hit)) { continue }
         $under = @($Shown | Where-Object {
             $hit -eq $_ -or $hit.StartsWith("$_\", [StringComparison]::OrdinalIgnoreCase) -or
                 $hit.StartsWith("$_  [", [StringComparison]::OrdinalIgnoreCase)

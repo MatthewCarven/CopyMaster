@@ -693,3 +693,18 @@ parent explorer.exe (pid 9084) and no package** at 00:05:51.018. So Explorer sta
 package update can no longer end a copy. His screenshot: the job copying "New folder (3)" (663 MB, 59,034 items) at
 27.8 MB/s. A right-drag worked too; Explorer then loaded the new DLL from Program Files. Left of the installer test:
 step 6 (uninstall, `check.ps1 -Deep`) and 7 (install again).
+
+**The installer test, finished (2026-12-06):** Matthew uninstalled again and ran `check.ps1 -Deep`: "Nothing of
+CopyMaster's is left on this machine", with only Windows' records listed. HKCU: the package's PolicyCache,
+BackgroundAccessApplications and HostActivityManager\CommitHistory keys, `UserData\UninstallTimes` (a value named after
+the family), and the taskbar's AppSwitched counts (for the old bin and dev-deploy paths). HKLM: Windows Search's
+`UninstalledStoreApps\<SID>\CopyMaster_gzvqk2jf034f6` (both registry views), the State Repository's cache
+(`AppModel\StateRepository\Cache`: PackageFamily data and index, the ApplicationUser index, an Activation record naming the
+exe), and BAM's last-run time for `\Device\HarddiskVolume3\Program Files\CopyMaster\CopyMaster.exe`. Whether the
+uninstaller should delete those is in TODO for Matthew; my view is to leave them. Then he installed again. The package is
+registered with external location `C:\Program Files\CopyMaster`, and the menus point there. His output showed a key and
+then each matching value as separate lines (reg.exe prints the key before the values it found in it). `-Deep` now lists
+such a key by its values alone. My own `-Deep` run with CopyMaster installed showed one more problem: CopyMaster's two
+`Shell Extensions\Approved` values came up again under Windows' records. The plain check lists them as
+`Approved\{clsid}`, but the search writes `Approved  [{clsid}]`, so the search didn't see them as already listed.
+Values are now marked as listed in both forms.

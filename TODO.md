@@ -2,7 +2,7 @@
 
 ## For Matthew
 
-- [ ] **Try the installer and the uninstaller by hand** (phase 5b, built 2026-11-27). From an elevated PowerShell in
+- [x] **Try the installer and the uninstaller by hand** (phase 5b, built 2026-11-27). From an elevated PowerShell in
       the repo folder, with CopyMaster's window closed:
       1. `.\setup\check.ps1`: what's there now (the old dev deploy in `%LOCALAPPDATA%\Programs\CopyMaster`, the
          package, the registry keys).
@@ -20,8 +20,9 @@
       **Done so far (2026-12-06):** 1, 2, 4 and 5. The uninstall removed the package, the menus, the old dev deploy and
       the settings, and its own check said "Nothing of CopyMaster's is left" (Windows' own package records aside); step
       3's `-Deep` check was skipped. The install went into `C:\Program Files\CopyMaster` with the package, and a Paste and
-      a right-drag worked from there (Explorer started CopyMaster, outside the package). **Left: 6 and 7** (uninstall,
-      `check.ps1 -Deep`, install again), once no copy is running: the scripts refuse while CopyMaster runs.
+      a right-drag worked from there (Explorer started CopyMaster, outside the package). Step 6 too: after the second
+      uninstall, `check.ps1 -Deep` ended "Nothing of CopyMaster's is left on this machine", listing only Windows'
+      records (WORKLOG, 2026-12-06). And 7: installed again, where it stays.
 - [x] **Right-drag on the Desktop once more** (the same-folder fix, deployed 2026-11-26 23:18):
       Matthew confirmed the CopyMaster items are gone for a Desktop-onto-Desktop drop. His screenshot
       (2026-11-27) of a drop onto a folder on the Desktop shows them **once**, between 7-Zip and
@@ -271,8 +272,18 @@
       wherever it's registered from) and `dev\package.ps1` use it.
 - [x] Found and fixed: the msix held the previous build's msix (`bin\` packed along); built from a mapping file now.
 - [x] 12 tests (`SetupScriptTests`), files-only and dry runs only, in Windows PowerShell 5.1 and 7: 239 pass.
-- [ ] **Matthew's run by hand** (top of this file). Then: if `check.ps1 -Deep` shows Windows leaving the package's
-      records behind, decide whether the uninstaller should delete them (they're Windows' bookkeeping, so it doesn't).
+- [x] **Matthew's run by hand** (top of this file): all seven steps, 2026-12-06.
+- [ ] Matthew: decide whether the uninstaller should delete what Windows keeps of the removed package. `check.ps1 -Deep`
+      after an uninstall (2026-12-06) found, all Windows': the package's PolicyCache, BackgroundAccessApplications and
+      HostActivityManager keys (HKCU); its uninstall time (`UserData\UninstallTimes`); Windows Search's
+      `UninstalledStoreApps` entry (both registry views); the State Repository's cache (`AppModel\StateRepository\Cache`:
+      the family, the app and an activation record); BAM's last-run time for `Program Files\CopyMaster\CopyMaster.exe`;
+      the taskbar's AppSwitched counts. Claude's view: leave them. The State Repository's cache belongs to its service
+      (the database it caches stays either way), the rest are histories Windows keeps of any removed app, and none of
+      them does anything without the package.
+- [x] `check.ps1 -Deep` listed a key and then each value found in it, so a key showed twice; a key is listed by its
+      values alone now. And with CopyMaster installed, it listed CopyMaster's own `Shell Extensions\Approved` values
+      a second time, under Windows' records (the search writes a value as `<key>  [<value>]`); not any more.
 
 ## Ideas surfaced in phase 5b (not decided)
 
