@@ -1,6 +1,14 @@
 #include <windows.h>
 #include <objbase.h>
+#include <ole2.h>
+#include <oleauto.h>
+// After the OLE headers, which these need.
+#include <appmodel.h>
+#include <exdisp.h>
+#include <shldisp.h>
 #include <shlobj.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #include <memory>
@@ -146,11 +154,107 @@ Failure FindEngine(std::wstring& folder, std::wstring& exe)
     return {};
 }
 
+// Whether this process runs inside a package. The compact menu's Paste does: Windows runs it in a COM
+// surrogate (DllHost.exe) inside CopyMaster's package, and a process it starts runs inside the package too.
+bool InPackage()
+{
+    UINT32 length = 0;
+    return GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
+}
+
+// The tests' way onto Explorer's road: ShellHost can't put the DLL in a package.
+bool ForcedThroughExplorer()
+{
+    return GetEnvironmentVariableW(L"CM_TEST_LAUNCH_THROUGH_EXPLORER", nullptr, 0) > 0;
+}
+
+// SID_STopLevelBrowser (shlguid.h), here so nothing more needs linking.
+constexpr GUID kTopLevelBrowser = {0x4C96BE40, 0x915C, 0x11CF, {0x99, 0xD3, 0x00, 0xAA, 0x00, 0x4A, 0xE8, 0x37}};
+
+class Bstr
+{
+public:
+    explicit Bstr(const std::wstring& text) : m_text(SysAllocStringLen(text.data(), static_cast<UINT>(text.size()))) {}
+    Bstr(const Bstr&) = delete;
+    Bstr& operator=(const Bstr&) = delete;
+    ~Bstr() { SysFreeString(m_text); }
+    BSTR Get() const { return m_text; }
+
+private:
+    BSTR m_text;
+};
+
+VARIANT VariantOf(BSTR text) // borrows `text`
+{
+    VARIANT value{};
+    value.vt = VT_BSTR;
+    value.bstrVal = text;
+    return value;
+}
+
+VARIANT VariantOf(LONG number)
+{
+    VARIANT value{};
+    value.vt = VT_I4;
+    value.lVal = number;
+    return value;
+}
+
+// Has Explorer start `exe`, as a double-click on it would: the desktop's shell view (through the shell's
+// window list), its automation object, then IShellDispatch2::ShellExecute. Explorer is in no package, so
+// neither is what it starts, and it may bring the new window to the front. Each call goes to Explorer and
+// back; the calling thread must have COM.
+HRESULT ShellExecuteThroughExplorer(const std::wstring& exe, const std::wstring& arguments, const std::wstring& folder)
+{
+    using Microsoft::WRL::ComPtr;
+    ComPtr<IShellWindows> windows;
+    HRESULT result = CoCreateInstance(__uuidof(ShellWindows), nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&windows));
+    if (FAILED(result)) return result;
+
+    VARIANT desktopLocation = VariantOf(static_cast<LONG>(CSIDL_DESKTOP));
+    VARIANT none{};
+    long window = 0;
+    ComPtr<IDispatch> desktop;
+    result = windows->FindWindowSW(&desktopLocation, &none, SWC_DESKTOP, &window, SWFO_NEEDDISPATCH, &desktop);
+    if (result != S_OK || !desktop) return FAILED(result) ? result : E_FAIL; // S_FALSE: no desktop window
+
+    ComPtr<IServiceProvider> services;
+    ComPtr<IShellBrowser> browser;
+    ComPtr<IShellView> view;
+    ComPtr<IDispatch> background;
+    ComPtr<IShellFolderViewDual> folderView;
+    ComPtr<IDispatch> application;
+    ComPtr<IShellDispatch2> shell;
+    result = desktop.As(&services);
+    if (SUCCEEDED(result)) result = services->QueryService(kTopLevelBrowser, IID_PPV_ARGS(&browser));
+    if (SUCCEEDED(result)) result = browser->QueryActiveShellView(&view);
+    if (SUCCEEDED(result)) result = view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&background));
+    if (SUCCEEDED(result)) result = background.As(&folderView);
+    if (SUCCEEDED(result)) result = folderView->get_Application(&application);
+    if (SUCCEEDED(result)) result = application.As(&shell);
+    if (FAILED(result)) return result;
+
+    Bstr file(exe), parameters(arguments), directory(folder), operation(L"open");
+    if (!file.Get() || !parameters.Get() || !directory.Get() || !operation.Get()) return E_OUTOFMEMORY;
+    return shell->ShellExecute(file.Get(), VariantOf(parameters.Get()), VariantOf(directory.Get()),
+                               VariantOf(operation.Get()), VariantOf(static_cast<LONG>(SW_SHOWNORMAL)));
+}
+
 Failure StartEngine(const std::wstring& folder, const std::wstring& exe, const std::wstring& jobPath)
 {
     // Paths can't contain '"', so quoting each is enough. The working folder is CopyMaster's own,
     // so it doesn't hold on to whatever folder Explorer has as current.
-    std::wstring commandLine = L"\"" + exe + L"\" --job \"" + jobPath + L"\"";
+    std::wstring arguments = L"--job \"" + jobPath + L"\"";
+
+    // Inside the package, CopyMaster.exe started from here would run inside it too, and end whenever the
+    // package is removed or replaced, mid-copy or not. So Explorer starts it. If Explorer can't be reached
+    // (no desktop window, say), it starts here after all: inside the package, but started.
+    if ((InPackage() || ForcedThroughExplorer()) && SUCCEEDED(ShellExecuteThroughExplorer(exe, arguments, folder)))
+    {
+        return {};
+    }
+
+    std::wstring commandLine = L"\"" + exe + L"\" " + arguments;
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION process{};

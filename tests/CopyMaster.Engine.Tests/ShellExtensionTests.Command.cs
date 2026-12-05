@@ -277,6 +277,68 @@ public sealed partial class ShellExtensionTests
         Assert.Equal("empty", run.Clipboard[^1].Holds); // as Explorer leaves it after pasting a cut
     }
 
+    // ---- How the DLL starts CopyMaster.exe -------------------------------------------------------------
+    //
+    // The compact menu's Paste runs in a COM surrogate inside CopyMaster's package, where a process the DLL
+    // started would run inside the package too (and end if the package were removed or replaced). There the
+    // DLL has Explorer start CopyMaster.exe instead. ShellHost can't put the DLL in a package, so these tests
+    // take that road with CM_TEST_LAUNCH_THROUGH_EXPLORER, through the right-drag handler (no clipboard, so on
+    // the real window station), with the probe as CopyMaster.exe: windowless, so nothing shows when the real
+    // Explorer starts it. It notes its parent and its package.
+
+    private static (int ParentId, string ParentName, string Package) ProcessNotes(string app, string jobName)
+    {
+        var lines = File.ReadAllLines(Path.Combine(app, "received", jobName + ".process"));
+        var parent = lines.Single(l => l.StartsWith("parent ", StringComparison.Ordinal)).Split(' ', 3);
+        string package = lines.Single(l => l.StartsWith("package ", StringComparison.Ordinal))["package ".Length..];
+        return (int.Parse(parent[1], System.Globalization.CultureInfo.InvariantCulture), parent[2], package);
+    }
+
+    private static Run DropWithProbe(string app, string destination, IEnumerable<string> sources, bool throughExplorer) =>
+        RunHost(["invoke", "--dll", Path.Combine(app, "CopyMasterShell.dll"), "--target", destination, "--verb", CopyVerb, .. sources],
+            environment: throughExplorer ? new Dictionary<string, string> { ["CM_TEST_LAUNCH_THROUGH_EXPLORER"] = "1" } : null);
+
+    [ExplorerProbeFact]
+    public void Started_through_Explorer_CopyMaster_runs_outside_any_package_as_Explorers_child()
+    {
+        using var scratch = new TestFolder();
+        string app = App(scratch, engine: ShellBuild.Probe);
+        var sources = Sources(scratch);
+        string destination = scratch.Folder("to");
+
+        var run = DropWithProbe(app, destination, sources, throughExplorer: true);
+
+        Assert.Equal("invoke 0x00000000", run.Line("invoke"));
+        var (job, name, commandLine) = Received(app);
+        Assert.Equal(CopyOperation.Copy, job.Operation);
+        Assert.Equal(destination, job.Destination);
+        Assert.Equal(sources, job.Sources);
+        // The same command line as when the DLL starts it itself.
+        var match = CommandLinePattern().Match(commandLine);
+        Assert.True(match.Success, commandLine);
+        Assert.Equal(Path.Combine(app, "CopyMaster.exe"), match.Groups["exe"].Value);
+        Assert.Equal(Path.Combine(JobsFolder, name), match.Groups["job"].Value);
+
+        var (parentId, parentName, package) = ProcessNotes(app, name);
+        Assert.Equal("explorer.exe", parentName, ignoreCase: true);
+        Assert.Contains(parentId, Process.GetProcessesByName("explorer").Select(p => p.Id));
+        Assert.Equal("none", package);
+    }
+
+    [ProbeFact]
+    public void Started_by_the_DLL_itself_CopyMaster_is_its_hosts_child()
+    {
+        using var scratch = new TestFolder();
+        string app = App(scratch, engine: ShellBuild.Probe);
+
+        var run = DropWithProbe(app, scratch.Folder("to"), Sources(scratch), throughExplorer: false);
+
+        Assert.Equal("invoke 0x00000000", run.Line("invoke"));
+        var (parentId, _, package) = ProcessNotes(app, Received(app).Name);
+        Assert.Equal(run.ProcessId, parentId); // ShellHost, which may have exited by the time the probe looked
+        Assert.Equal("none", package);
+    }
+
     // ---- The package that puts the command in the compact menu ------------------------------------------
 
     private static string PackageFolder => Path.Combine(ShellBuild.Root!, "package");

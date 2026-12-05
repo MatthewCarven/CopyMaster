@@ -238,10 +238,14 @@
       folder's background and see CopyMaster Paste at the top level; then switch it back. (Optional: the
       mechanism is the one Terminal, VS Code and TreeSize use, and those show in his classic menu the same way.)
 - [ ] Matthew: a **cut** pasted with the package's Paste (a move, then Explorer's Paste greyed).
-- [ ] Decide: **start CopyMaster.exe outside the package?** From the package's Paste it runs inside it, so a package
-      update or removal ends a running copy (the scripts refuse while it runs). Explorer could start it instead
-      (IShellDispatch2::ShellExecute through the shell's windows), as it does for the right-drag items. A DLL
-      change, so an Explorer restart.
+- [x] Decide: **start CopyMaster.exe outside the package?** Matthew, 2026-12-05: "yes please". Built: inside a package
+      the DLL has Explorer start it (IShellDispatch2::ShellExecute through IShellWindows), else CreateProcess as before;
+      2 tests with a windowless probe (Explorer's road: parent explorer.exe, no package; the DLL's own: its host).
+- [ ] **Deploy it** (Matthew's yes needed: Explorer has the DLL loaded, so it restarts). Either `.\dev\reload.ps1` over
+      the dev deploy now, or as part of the installer test above (its `install.ps1` builds and installs the new DLL).
+      The package needs no re-registering (its manifest didn't change).
+- [ ] **Matthew: after that deploy, paste with CopyMaster Paste** (the package's, near the top) with CopyMaster closed,
+      and see its window come to the front. Claude then checks its parent is explorer.exe and it has no package.
 
 ## Phase 5b: installer and uninstaller (built 2026-11-27)
 

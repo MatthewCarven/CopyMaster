@@ -27,6 +27,9 @@ internal static class ShellBuild
 
     public static string? Host => Built(Path.Combine("tools", "ShellHost", "bin", "x64", Configuration, "ShellHost.exe"));
 
+    /// <summary>tools\ProbeEngine: a windowless stand-in for CopyMaster.exe that notes its parent and package.</summary>
+    public static string? Probe => Built(Path.Combine("tools", "ProbeEngine", "bin", "x64", Configuration, "ProbeEngine.exe"));
+
     /// <summary>cmcopy.exe, the real engine for the end-to-end paste tests (the tests project builds it).</summary>
     public static string? Engine => Built(Path.Combine("src", "CopyMaster.Cli", "bin", Configuration, "net10.0-windows", "cmcopy.exe"));
 
@@ -69,6 +72,27 @@ public sealed class ShellEngineFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A shell test with the probe (tools\ProbeEngine) as CopyMaster.exe.</summary>
+public sealed class ProbeFactAttribute : FactAttribute
+{
+    public ProbeFactAttribute()
+    {
+        if (ShellBuild.Missing is string reason) Skip = reason;
+        else if (ShellBuild.Probe is null) Skip = "ProbeEngine.exe isn't built: run .\\build.ps1.";
+    }
+}
+
+/// <summary>A probe test that has the real Explorer start the probe: it needs an Explorer running.</summary>
+public sealed class ExplorerProbeFactAttribute : FactAttribute
+{
+    public ExplorerProbeFactAttribute()
+    {
+        if (ShellBuild.Missing is string reason) Skip = reason;
+        else if (ShellBuild.Probe is null) Skip = "ProbeEngine.exe isn't built: run .\\build.ps1.";
+        else if (Process.GetProcessesByName("explorer").Length == 0) Skip = "No Explorer is running to start anything.";
+    }
+}
+
 public sealed class ShellTheoryAttribute : TheoryAttribute
 {
     public ShellTheoryAttribute()
@@ -90,12 +114,15 @@ public sealed partial class ShellExtensionTests
     private static readonly string JobsFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CopyMaster", "jobs");
 
-    /// <summary>The deployed layout: the DLL and CopyMaster.exe in one folder (with '=', spaces and a comma).</summary>
-    private static string App(TestFolder scratch, bool withEngine = true)
+    /// <summary>
+    /// The deployed layout: the DLL and CopyMaster.exe in one folder (with '=', spaces and a comma). The
+    /// stand-in for CopyMaster.exe is ShellHost, or <paramref name="engine"/> (the probe).
+    /// </summary>
+    private static string App(TestFolder scratch, bool withEngine = true, string? engine = null)
     {
         string app = scratch.Folder("app = one, two");
         File.Copy(ShellBuild.Dll!, Path.Combine(app, "CopyMasterShell.dll"));
-        if (withEngine) File.Copy(ShellBuild.Host!, Path.Combine(app, "CopyMaster.exe"));
+        if (withEngine) File.Copy(engine ?? ShellBuild.Host!, Path.Combine(app, "CopyMaster.exe"));
         return app;
     }
 
@@ -110,6 +137,9 @@ public sealed partial class ShellExtensionTests
 
     private sealed record Run(int ExitCode, IReadOnlyList<string> Lines)
     {
+        /// <summary>ShellHost's process id.</summary>
+        public int ProcessId { get; init; }
+
         public IEnumerable<string> Items => Lines.Where(l => l.StartsWith("item ", StringComparison.Ordinal));
 
         public string? Line(string prefix) => Lines.FirstOrDefault(l => l.StartsWith(prefix + " ", StringComparison.Ordinal));
@@ -125,7 +155,7 @@ public sealed partial class ShellExtensionTests
     private static Run Host(string command, string app, string target, IEnumerable<string> sources, params string[] options) =>
         RunHost([command, "--dll", Path.Combine(app, "CopyMasterShell.dll"), "--target", target, .. options, .. sources]);
 
-    private static Run RunHost(IEnumerable<string> arguments, string? engine = null)
+    private static Run RunHost(IEnumerable<string> arguments, string? engine = null, IReadOnlyDictionary<string, string>? environment = null)
     {
         var start = new ProcessStartInfo(ShellBuild.Host!)
         {
@@ -136,14 +166,19 @@ public sealed partial class ShellExtensionTests
         };
         foreach (string arg in arguments) start.ArgumentList.Add(arg);
         if (engine is not null) start.Environment["CM_SHELLHOST_ENGINE"] = engine;
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>()) start.Environment[name] = value;
         using var process = Process.Start(start)!;
+        int id = process.Id;
         string output = process.StandardOutput.ReadToEnd();
         if (!process.WaitForExit(30_000))
         {
             process.Kill();
             Assert.Fail("ShellHost didn't finish in 30 s.");
         }
-        return new Run(process.ExitCode, output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToList());
+        return new Run(process.ExitCode, output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToList())
+        {
+            ProcessId = id,
+        };
     }
 
     /// <summary>The job file the DLL handed to "CopyMaster.exe", and the command line it was started with.</summary>

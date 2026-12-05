@@ -108,7 +108,11 @@ Read PLAN.md (design and phases), TODO.md and WORKLOG.md first.
   state (seeing the script's `$WhatIfPreference`) and so fails to load under WhatIf. The scripts load the Appx
   cmdlets first with `$WhatIfPreference` off for a moment.
 - **The package's Paste runs in a COM surrogate** (`DllHost.exe /Processid:{373E9CED-…}`, inside the package), not
-  in Explorer, and **the CopyMaster.exe it starts runs inside the package** (parent dllhost). It shows in the
+  in Explorer. A process started from there would run inside the package too, so **inside a package
+  `JobLauncher` has Explorer start CopyMaster.exe** (`IShellDispatch2::ShellExecute` through `IShellWindows`), else
+  `CreateProcess`. Tests take Explorer's road with `CM_TEST_LAUNCH_THROUGH_EXPLORER=1` through the right-drag handler
+  (no clipboard) and `tools\ProbeEngine` as CopyMaster.exe: windowless, since the real Explorer starts it, and it
+  writes `received\<job>.process` (its parent and package). The DLL imports OLEAUT32 for the BSTRs. It shows in the
   classic menu too, so while the package is in, the classic handler's Paste keys are taken out
   (`setup\CopyMasterSetup.psm1`: install, `package.ps1` and `reload.ps1` do it). `ShellHost cocreate <clsid> local`
   activates it out of process without Explorer.

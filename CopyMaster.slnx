@@ -17,5 +17,8 @@
     <Project Path="tools/ShellHost/ShellHost.vcxproj" Id="3a9e1aa2-e238-44ee-ac5e-01ea7da940cb">
       <Platform Project="x64" />
     </Project>
+    <Project Path="tools/ProbeEngine/ProbeEngine.vcxproj" Id="82841582-2e1b-447e-b53c-91255509dadb">
+      <Platform Project="x64" />
+    </Project>
   </Folder>
 </Solution>

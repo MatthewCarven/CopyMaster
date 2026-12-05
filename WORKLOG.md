@@ -654,3 +654,28 @@ each real entry would sit in PendingFileRenameOperations until a restart, which 
 pending"); both scripts refuse while a CopyMaster.exe (cmd.exe copied in, running ping) runs from the folder, and
 leave it running; `-WhatIf` changes nothing; `-FilesOnly` needs `-Path`; the check lists a folder it's shown and not
 once it's gone. Nothing left in %TEMP%, no pending deletes, no stray processes afterwards.
+
+## 2026-12-05: CopyMaster.exe starts outside the package
+
+Matthew's call on the open 5a question ("yes please"): the package's Paste runs in a COM surrogate inside the
+package, and a CopyMaster.exe it started ran inside the package too, so removing or replacing the package would
+have ended a copy. Built in the phase 5a session; not deployed yet (that restarts Explorer: his yes first).
+
+**The DLL (`JobLauncher.cpp`):** `StartEngine` asks `GetCurrentPackageFullName` whether it runs inside a package.
+If so, Explorer starts CopyMaster.exe: `CoCreateInstance(ShellWindows)`, `FindWindowSW(CSIDL_DESKTOP, SWC_DESKTOP,
+SWFO_NEEDDISPATCH)`, `SID_STopLevelBrowser` → `IShellBrowser` → active `IShellView` → `GetItemObject(SVGIO_BACKGROUND)`
+→ `IShellFolderViewDual::get_Application` → `IShellDispatch2::ShellExecute(exe, "--job \"...\"", folder, "open",
+SW_SHOWNORMAL)` (Raymond Chen's recipe for starting a process as the desktop would). If any step fails it falls back
+to `CreateProcess` (inside the package, but started). Outside a package (the classic handlers, in Explorer) nothing
+changes. The DLL now imports OLEAUT32 (BSTRs) beside KERNEL32, USER32, GDI32, ADVAPI32, SHELL32, ole32 and the WinRT
+error API set; still no VC++ runtime.
+
+**Tests:** ShellHost can't put the DLL in a package, so `CM_TEST_LAUNCH_THROUGH_EXPLORER` (read by the DLL) takes
+Explorer's road from an unpackaged host. `tools\ProbeEngine` (new, in the solution) stands in for CopyMaster.exe: a
+windowless Windows-subsystem program that writes `received\<job>.process` (parent pid and name from a Toolhelp
+snapshot, and its package or "none") and `.cmdline`, then moves the job file there. ShellHost, a console program,
+would have had a console window on Matthew's desktop when Explorer started it. Two tests through the right-drag
+handler (no clipboard, so on the real window station): Explorer's road gives parent explorer.exe (one of the running
+Explorers), package none, and the same command line as before; the DLL's own road gives ShellHost's pid as parent.
+A manual run first showed the probe's parent as "?" on the DLL's road (ShellHost had exited before the probe looked),
+hence the pid compare. 241 pass, 11 opt-in skipped; Debug and Release build clean; the 78 shell tests pass on Release.

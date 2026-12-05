@@ -106,11 +106,15 @@ also runs from a command line, so most of the testing never involves Explorer.
     /Processid:{373E9CED-…}` (launched by COM's svchost) inside the package, with our DLL loaded; an
     unpackaged process can't create the class in-process (0x80040154). The clipboard is the same there
     (one session and window station), so nothing about reading it changes, and the 3 s limit still holds.
-    **CopyMaster.exe started from it runs inside the package** (parent dllhost.exe, package identity), so
-    removing or replacing the package would end it, mid-copy or not: the scripts refuse while it runs.
-    Its window still came to the front, its job file was found (write virtualization is off), and a launch
-    from the package handed its job to a CopyMaster.exe started from Explorer (outside the package). A way
-    out, not taken yet: have Explorer start it (IShellDispatch2::ShellExecute through the shell's windows).
+    A CopyMaster.exe the DLL started from there ran inside the package (parent dllhost.exe, package
+    identity), so removing or replacing the package would have ended it mid-copy. **So inside a package the
+    DLL has Explorer start it** (Matthew's call, 2026-12-05): the desktop's shell window (`IShellWindows::
+    FindWindowSW`), its view's automation object, then `IShellDispatch2::ShellExecute`, as Raymond Chen's
+    recipe for starting a process as the desktop does. Explorer is in no package, so neither is CopyMaster.exe,
+    and its command line is the same as before. Outside a package (the classic handlers, in Explorer) the DLL
+    still calls `CreateProcess`, and if Explorer can't be reached it falls back to that (inside the package,
+    but started). `GetCurrentPackageFullName` tells which; tests force Explorer's road with
+    `CM_TEST_LAUNCH_THROUGH_EXPLORER` and a windowless probe as CopyMaster.exe (`tools\ProbeEngine`).
   - **The package's Paste shows in the classic menu too**, beside the other packaged apps' items, so with
     both registered "Show more options" had two (as PowerToys' docs warn). So while the package is in, the
     classic handler's three Paste keys come out (`setup\CopyMasterSetup.psm1`, used by the installer,
@@ -298,6 +302,7 @@ setup/check.ps1                   list every trace of CopyMaster on the machine 
 setup/CopyMasterSetup.psm1        what those (and the dev scripts) share: every place CopyMaster touches
 tests/CopyMaster.Engine.Tests/    xunit
 tools/ShellHost/                  C++ test program that drives the DLL without Explorer (phase 3)
+tools/ProbeEngine/                windowless stand-in for CopyMaster.exe that notes its parent and package
 dev/reload.ps1                    deploy a fresh build over the install, restarting Explorer if need be (phase 3)
 dev/package.ps1                   build and register the sparse package on its own (phase 5)
 dev/make-icons.cs                 draws the icon and writes the .ico and the package's logos (phase 5)
