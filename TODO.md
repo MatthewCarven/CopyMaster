@@ -16,6 +16,12 @@
          then leave its window open afterwards and tell Claude (it checks Explorer started it, outside the package).
       6. `.\setup\uninstall.ps1`, then `.\setup\check.ps1 -Deep` again: nothing left.
       7. `.\setup\install.ps1` once more, to keep it installed.
+
+      **Done so far (2026-12-06):** 1, 2, 4 and 5. The uninstall removed the package, the menus, the old dev deploy and
+      the settings, and its own check said "Nothing of CopyMaster's is left" (Windows' own package records aside); step
+      3's `-Deep` check was skipped. The install went into `C:\Program Files\CopyMaster` with the package, and a Paste and
+      a right-drag worked from there (Explorer started CopyMaster, outside the package). **Left: 6 and 7** (uninstall,
+      `check.ps1 -Deep`, install again), once no copy is running: the scripts refuse while CopyMaster runs.
 - [x] **Right-drag on the Desktop once more** (the same-folder fix, deployed 2026-11-26 23:18):
       Matthew confirmed the CopyMaster items are gone for a Desktop-onto-Desktop drop. His screenshot
       (2026-11-27) of a drop onto a folder on the Desktop shows them **once**, between 7-Zip and
@@ -242,11 +248,11 @@
 - [x] Decide: **start CopyMaster.exe outside the package?** Matthew, 2026-12-05: "yes please". Built: inside a package
       the DLL has Explorer start it (IShellDispatch2::ShellExecute through IShellWindows), else CreateProcess as before;
       2 tests with a windowless probe (Explorer's road: parent explorer.exe, no package; the DLL's own: its host).
-- [ ] **Deploy it with the installer test** (Matthew's choice, 2026-12-06): step 4's `install.ps1` builds and installs
-      the new DLL; no separate `reload.ps1`.
-- [ ] **Matthew: in step 5 of the installer test, paste with CopyMaster Paste** (the package's, near the top) with
-      CopyMaster closed, see its window come to the front, and **leave that window open** and tell Claude: it checks
-      the running CopyMaster.exe's parent is explorer.exe and that it has no package.
+- [x] **Deployed with the installer test** (Matthew's choice; 2026-12-06 00:00): `install.ps1` built Release and
+      installed it in `C:\Program Files\CopyMaster`; no Explorer restart was needed (no Explorer had the DLL loaded).
+- [x] **Matthew pasted with CopyMaster Paste** (00:05, CopyMaster closed): "window popped up and all". The watcher saw
+      the package's surrogate start, then **CopyMaster.exe from `C:\Program Files\CopyMaster` with explorer.exe as its
+      parent and no package**: Explorer started it, outside the package. A right-drag worked too.
 
 ## Phase 5b: installer and uninstaller (built 2026-11-27)
 

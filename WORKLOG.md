@@ -679,3 +679,17 @@ handler (no clipboard, so on the real window station): Explorer's road gives par
 Explorers), package none, and the same command line as before; the DLL's own road gives ShellHost's pid as parent.
 A manual run first showed the probe's parent as "?" on the DLL's road (ShellHost had exited before the probe looked),
 hence the pid compare. 241 pass, 11 opt-in skipped; Debug and Release build clean; the 78 shell tests pass on Release.
+
+**Deployed through the installer test, and seen working (2026-12-06):** Matthew ran `setup\check.ps1` (the old dev
+deploy, the package pointing at it, the keys), then `install.ps1`, which refused while CopyMaster was installed elsewhere
+(as designed), then `uninstall.ps1` (settings deleted at his y; package, menus, files and settings gone; its own check:
+"Nothing of CopyMaster's is left", listing only Windows' records: the package's PolicyCache, BackgroundAccessApplications
+and HostActivityManager keys, and the taskbar's AppSwitched counts), then `install.ps1`: Release built and copied to
+`C:\Program Files\CopyMaster`, menus registered, the package registered with that external location, the classic Paste
+out. No Explorer had the DLL loaded, so nothing needed a restart; the installed DLL matches the build and carries the new
+code. With a watcher running, he pasted with CopyMaster closed ("window popped up and all"): the package's surrogate
+(dllhost, inside the package) started at 00:05:50.884, then **CopyMaster.exe from `C:\Program Files\CopyMaster` with
+parent explorer.exe (pid 9084) and no package** at 00:05:51.018. So Explorer started it, outside the package, and a
+package update can no longer end a copy. His screenshot: the job copying "New folder (3)" (663 MB, 59,034 items) at
+27.8 MB/s. A right-drag worked too; Explorer then loaded the new DLL from Program Files. Left of the installer test:
+step 6 (uninstall, `check.ps1 -Deep`) and 7 (install again).

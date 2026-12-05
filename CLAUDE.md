@@ -100,8 +100,9 @@ Read PLAN.md (design and phases), TODO.md and WORKLOG.md first.
   **unsigned** (`-AllowUnsigned`, OID in the Publisher: no certificate). Registering or removing it is a system
   change: ask Matthew first. Removing a package ends its processes, so the scripts refuse while CopyMaster.exe runs
   from the install folder. Developer Mode happens to be on here (Terminal Dev); nothing relies on it. The CLSID is
-  in Clsids.h *and* the manifest, the family name's hash in the module (tests check both). Registered since
-  2026-11-27 as `CopyMaster_1.0.0.0_x64__gzvqk2jf034f6`, external location `%LOCALAPPDATA%\Programs\CopyMaster`.
+  in Clsids.h *and* the manifest, the family name's hash in the module (tests check both). Registered as
+  `CopyMaster_1.0.0.0_x64__gzvqk2jf034f6`; since Matthew's install of 2026-12-06 its external location is
+  `C:\Program Files\CopyMaster` (the old dev deploy in `%LOCALAPPDATA%\Programs\CopyMaster` is gone).
   Windows' per-user record of a package's external location: `HKCU\Software\Classes\Local Settings\...\AppModel\
   Repository\Packages\<full name>`, value `PackageRootFolder` (Get-AppxPackage doesn't show it).
 - **`-WhatIf` reaches PowerShell 7's Appx compatibility layer**, which builds its proxy module in the global session
